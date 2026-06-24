@@ -4,68 +4,17 @@
 #
 ################################################################################
 
-# Generate version string using:
-#   git describe --match 'glibc-*' --abbrev=40 origin/release/MAJOR.MINOR/master | cut -d '-' -f 2-
-# When updating the version, please also update localedef
-GLIBC_VERSION = 2.44-92-gc7f65355ebd788c705ef6dddd6030bab679f7791
-GLIBC_SITE = https://gitlab.com/gnutools/glibc.git
-GLIBC_SITE_METHOD = git
+# Use the OpenLGTV fork for compatibility with legacy kernels.
+GLIBC_VERSION = fe819f0414e6385206dc8682c20d681ee0eb5998
+GLIBC_SITE = $(call github,openlgtv,glibc,$(GLIBC_VERSION))
 
-GLIBC_LICENSE = \
-	GPL-2.0+ (programs), \
-	LGPL-2.1+, BSD-2-Clause, BSD-3-Clause, BSL-1.0, FSFAP, ISC, other permissive licenses, public domain (library), \
-	LGPL-3.0+ (sysdeps/htl/raise.c, for Hurd only), \
-	GPL-3.0+ (scripts/move-if-change), \
-	GPL-3.0+ WITH Texinfo-exception (manual/texinfo.tex), \
-	GFDL-1.3-or-later (manual)
-GLIBC_LICENSE_FILES = COPYINGv2 COPYING.LESSERv2 COPYINGv3 LICENSES manual/fdl-1.3.texi
+GLIBC_LICENSE = GPL-2.0+ (programs), LGPL-2.1+, BSD-3-Clause, MIT (library)
+GLIBC_LICENSE_FILES = COPYING COPYING.LIB LICENSES
 GLIBC_CPE_ID_VENDOR = gnu
 
 # Extract the base version (e.g. 2.38) from GLIBC_VERSION in order to
 # allow proper matching with the CPE database.
 GLIBC_CPE_ID_VERSION = $(word 1, $(subst -,$(space),$(GLIBC_VERSION)))
-
-# Fixed by 2.44-26-gd6ff274313d79feb864cc10eb775b91c817a67e9
-GLIBC_IGNORE_CVES += CVE-2026-19542
-
-# Fixed by 2.44-29-g63b53df549451a5d69fcba6d7612ea99f517e8e3
-GLIBC_IGNORE_CVES += CVE-2026-19499
-
-# Fixed by 2.44-30-g6f9b2bfa500bf5d1cff5d990adfff4b71298dadd
-GLIBC_IGNORE_CVES += CVE-2026-77117
-
-# Fixed by 2.44-31-gcb61572ea3f773e1e1978f6c412cc36a30acdb0c
-GLIBC_IGNORE_CVES += CVE-2026-80489
-
-# Fixed by 2.44-39-g0b4e41fc51e6aba6216a908961b49b0622b47fa0
-GLIBC_IGNORE_CVES += CVE-2026-18374
-
-# Fixed by 2.44-48-g1f5026241027260e9280039698bca031484c82ad
-GLIBC_IGNORE_CVES += CVE-2026-8674
-
-# Fixed by 2.44-49-g6b48c0b29c359dfa84c09c32373a48c8f663c304
-GLIBC_IGNORE_CVES += CVE-2026-86805
-
-# Fixed by 2.44-55-gc90398e00571476711792baacb6d92bd2a7b6891
-GLIBC_IGNORE_CVES += CVE-2026-89092
-
-# Fixed by 2.44-57-g34106fee698c83eb0af71d4d0381e66b399be746
-GLIBC_IGNORE_CVES += CVE-2026-97399
-
-# Fixed by 2.44-77-g438677ef498552b28c2060060c9e3947373f1e2c
-GLIBC_IGNORE_CVES += CVE-2026-84243
-
-# Fixed by 2.44-78-gfcfb867c58ab5dc402a072fe23534fa3b8ff2616
-GLIBC_IGNORE_CVES += CVE-2026-100290
-
-# Fixed by 2.44-79-g063fdd4c7e034dfc1a0f14dbf3a9718a502033cf
-GLIBC_IGNORE_CVES += CVE-2026-115819
-
-# Fixed by 2.44-83-g625054f30f0e7a961519f045f2364aa3ca6c1c6b
-GLIBC_IGNORE_CVES += CVE-2026-121758
-
-# Fixed by 2.44-87-g809fd7179d4391debd553459e58c414ef59a32c8
-GLIBC_IGNORE_CVES += CVE-2026-126765
 
 # This CVE is considered as not being security issues by
 # upstream glibc:
@@ -83,6 +32,8 @@ GLIBC_DEPENDENCIES = host-gcc-initial linux-headers host-bison host-gawk \
 GLIBC_SUBDIR = build
 
 GLIBC_INSTALL_STAGING = YES
+
+GLIBC_INSTALL_STAGING_OPTS = install_root=$(STAGING_DIR) install
 
 # Thumb build is broken, build in ARM mode
 ifeq ($(BR2_ARM_INSTRUCTIONS_THUMB),y)
@@ -122,7 +73,14 @@ endif
 GLIBC_CONF_ENV = \
 	ac_cv_path_BASH_SHELL=/bin/$(if $(BR2_PACKAGE_BASH),bash,sh) \
 	libc_cv_forced_unwind=yes \
+	libc_cv_c_cleanup=yes \
 	libc_cv_ssp=no
+
+# Don't use webOS compatibility hacks
+ifeq ($(BR2_PACKAGE_LGTV),y)
+# Ugly hack to modify CC (because CFLAGS isn't used everywhere we need)
+GLIBC_CONF_ENV += CC="$(TARGET_CC) -tno-lgtv-compat"
+endif
 
 # POSIX shell does not support localization, so remove the corresponding
 # syntax from ldd if bash is not selected.
@@ -174,6 +132,8 @@ ifeq ($(BR2_OPTIMIZE_FAST),y)
 GLIBC_CFLAGS += -O2
 endif
 
+GLIBC_CFLAGS = -O2
+
 define GLIBC_CONFIGURE_CMDS
 	mkdir -p $(@D)/build
 	# Do the configuration
@@ -193,8 +153,9 @@ define GLIBC_CONFIGURE_CMDS
 		--disable-profile \
 		--disable-werror \
 		--without-gd \
+		--enable-obsolete-rpc \
 		--with-headers=$(STAGING_DIR)/usr/include \
-		$(if $(BR2_aarch64)$(BR2_aarch64_be),--enable-mathvec) \
+		--enable-add-ons=nptl,ports \
 		$(GLIBC_CONF_OPTS))
 	$(GLIBC_ADD_MISSING_STUB_H)
 endef
