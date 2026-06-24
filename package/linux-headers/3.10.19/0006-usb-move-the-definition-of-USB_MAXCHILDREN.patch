@@ -1,0 +1,66 @@
+From 36ff66db3fb5642906e46e73ca9cf92f1c5974ff Mon Sep 17 00:00:00 2001
+From: Alan Stern <stern@rowland.harvard.edu>
+Date: Thu, 27 Jun 2013 15:27:07 -0400
+Subject: [PATCH] USB: move the definition of USB_MAXCHILDREN
+
+The USB_MAXCHILDREN symbol is used in include/uapi/linux/usb/ch11.h, a
+user-mode header, even though it is defined in include/linux/usb.h,
+which is kernel-only.  This causes compile-time errors when user
+programs try to #include linux/usb/ch11.h.
+
+This patch fixes the problem by moving the definition of USB_MAXCHILDREN
+into ch11.h.  It also gets rid of unneeded parentheses.
+
+Upstream: https://github.com/torvalds/linux/commit/36ff66db3fb5642906e46e73ca9cf92f1c5974ff
+
+Signed-off-by: Alan Stern <stern@rowland.harvard.edu>
+Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+---
+ include/linux/usb.h           | 11 -----------
+ include/uapi/linux/usb/ch11.h | 11 +++++++++++
+ 2 files changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/include/linux/usb.h b/include/linux/usb.h
+index a232b7ece1f63c..0eec2689b9556b 100644
+--- a/include/linux/usb.h
++++ b/include/linux/usb.h
+@@ -367,17 +367,6 @@ struct usb_bus {
+ 
+ /* ----------------------------------------------------------------------- */
+ 
+-/* This is arbitrary.
+- * From USB 2.0 spec Table 11-13, offset 7, a hub can
+- * have up to 255 ports. The most yet reported is 10.
+- *
+- * Current Wireless USB host hardware (Intel i1480 for example) allows
+- * up to 22 devices to connect. Upcoming hardware might raise that
+- * limit. Because the arrays need to add a bit for hub status data, we
+- * do 31, so plus one evens out to four bytes.
+- */
+-#define USB_MAXCHILDREN		(31)
+-
+ struct usb_tt;
+ 
+ enum usb_device_removable {
+diff --git a/include/uapi/linux/usb/ch11.h b/include/uapi/linux/usb/ch11.h
+index 7692dc69ccf7ae..331499d597fa86 100644
+--- a/include/uapi/linux/usb/ch11.h
++++ b/include/uapi/linux/usb/ch11.h
+@@ -11,6 +11,17 @@
+ 
+ #include <linux/types.h>	/* __u8 etc */
+ 
++/* This is arbitrary.
++ * From USB 2.0 spec Table 11-13, offset 7, a hub can
++ * have up to 255 ports. The most yet reported is 10.
++ *
++ * Current Wireless USB host hardware (Intel i1480 for example) allows
++ * up to 22 devices to connect. Upcoming hardware might raise that
++ * limit. Because the arrays need to add a bit for hub status data, we
++ * use 31, so plus one evens out to four bytes.
++ */
++#define USB_MAXCHILDREN		31
++
+ /*
+  * Hub request types
+  */
